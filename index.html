@@ -1,0 +1,460 @@
+﻿<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二十世紀中國現代化戰地演習</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+TC:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* =========================================
+           1. 全局與終端視覺設定 (TERMINAL UI)
+           ========================================= */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: #020617;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Noto Sans TC', sans-serif;
+            color: #daffde;
+        }
+
+        .game-container {
+            background-color: #000;
+            border: 1px solid #00ff41;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0, 255, 65, 0.15);
+            width: 1280px;
+            height: 720px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 復古 CRT 掃描線特效 */
+        .game-container::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(0deg, rgba(0, 255, 65, 0.05) 0px, rgba(0, 255, 65, 0.05) 1px, transparent 1px, transparent 2px);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* =========================================
+           2. 排版與組件設定
+           ========================================= */
+        h1, h2, h3, .hud-text {
+            color: #00ff41;
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+            text-shadow: 0 0 10px rgba(0, 255, 65, 0.4);
+        }
+
+        h1 { font-size: 64px; letter-spacing: 5px; text-transform: uppercase; margin-bottom: 20px; }
+        h2 { font-size: 36px; border-bottom: 2px solid #00ff41; padding-bottom: 10px; margin-bottom: 30px; width: 80%; text-align: center; }
+
+        /* 畫面切換控制 */
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            position: relative;
+            z-index: 1;
+        }
+        .screen.active { display: flex; }
+
+        /* HUD 狀態列 */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            position: absolute;
+            top: 0; left: 0;
+            padding: 20px 40px;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.3);
+            font-size: 16px;
+        }
+
+        /* 互動元件：輸入框與按鈕 */
+        input[type="text"] {
+            background: rgba(0, 255, 65, 0.1);
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            font-family: 'Orbitron', 'Noto Sans TC';
+            font-size: 24px;
+            padding: 15px;
+            width: 400px;
+            text-align: center;
+            outline: none;
+            margin-bottom: 30px;
+            border-radius: 4px;
+        }
+        input[type="text"]:focus { box-shadow: 0 0 15px rgba(0, 255, 65, 0.5); }
+
+        button {
+            background: transparent;
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            cursor: pointer;
+            font-family: 'Orbitron', 'Noto Sans TC';
+            font-size: 20px;
+            padding: 15px 40px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+            border-radius: 4px;
+        }
+        button:hover {
+            background: rgba(0, 255, 65, 0.2);
+            box-shadow: 0 0 20px #00ff41;
+        }
+
+        /* 遊戲專用 UI */
+        #timer-container { width: 80%; height: 15px; border: 1px solid #00ff41; border-radius: 8px; margin-top: 60px; margin-bottom: 30px; background: #000; overflow: hidden; }
+        #timer-bar { height: 100%; background: #00ff41; width: 100%; transition: width 1s linear; }
+
+        .question-box { font-size: 32px; margin-bottom: 40px; text-align: center; max-width: 900px; line-height: 1.4; }
+        
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; width: 80%; }
+        .option-btn { width: 100%; text-align: left; padding: 20px; font-size: 22px; }
+
+        /* 解釋與報告區塊 */
+        .explanation-card { background: rgba(0, 255, 65, 0.05); border: 1px solid #00ff41; padding: 30px; border-radius: 8px; width: 80%; margin-bottom: 30px; font-size: 22px; line-height: 1.6; }
+        .bonus-text { font-family: 'Orbitron'; font-size: 28px; color: #fbbf24; text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); margin-bottom: 30px; }
+
+        .report-layout { display: flex; gap: 40px; width: 90%; margin-bottom: 40px; }
+        .report-panel { flex: 1; background: rgba(0, 255, 65, 0.05); border: 1px solid #00ff41; padding: 30px; border-radius: 8px; }
+        .report-panel h3 { font-size: 24px; margin-bottom: 20px; border-bottom: 1px dashed #00ff41; padding-bottom: 10px; }
+        
+        /* 排行榜表格 */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(0, 255, 65, 0.2); font-size: 18px; }
+        th { color: #00ff41; font-family: 'Orbitron'; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    
+    <div id="screen-login" class="screen active">
+        <h1>[ MILITARY TERMINAL ]</h1>
+        <p style="font-size: 24px; letter-spacing: 2px; margin-bottom: 40px; color: #94a3b8;">二十世紀中國現代化：戰地演習系統</p>
+        <input type="text" id="player-name" placeholder="ENTER CODENAME..." autocomplete="off">
+        <button onclick="startGame()">建立指揮官檔案 (DEPLOY)</button>
+    </div>
+
+    <div id="screen-quiz" class="screen">
+        <div class="hud hud-text">
+            <span>COMMANDER: <span id="hud-player">---</span></span>
+            <span>WAVE: <span id="hud-progress">0/30</span></span>
+            <span>SCORE: <span id="hud-score">0000</span></span>
+        </div>
+        
+        <div id="timer-container"><div id="timer-bar"></div></div>
+        
+        <div class="question-box" id="question-text">載入戰術數據中...</div>
+        
+        <div id="mc-options" class="options-grid"></div>
+        
+        <div id="fill-input-area" style="display:none; text-align:center; width: 100%;">
+            <input type="text" id="answer-input" placeholder="INPUT COMMAND..." style="width: 60%;">
+            <br>
+            <button onclick="submitFillAnswer()">確認發射 (FIRE)</button>
+        </div>
+    </div>
+
+    <div id="screen-explanation" class="screen">
+        <h2 id="exp-status">情報回傳中...</h2>
+        <div class="explanation-card">
+            <p style="margin-bottom: 15px;"><strong style="color: #00ff41;">🎯 目標解答：</strong> <span id="exp-correct">---</span></p>
+            <p><strong style="color: #00ff41;">📜 歷史解析：</strong> <span id="exp-text">---</span></p>
+        </div>
+        <div class="bonus-text">閃擊獎勵 (BLITZ BONUS): <span id="exp-bonus">+0</span> pts</div>
+        <button onclick="nextQuestion()">推進下一防線 (NEXT WAVE)</button>
+    </div>
+
+    <div id="screen-result" class="screen">
+        <h1>[ MISSION ACCOMPLISHED ]</h1>
+        <div class="report-layout">
+            <div class="report-panel">
+                <h3>AI 戰略評估報告</h3>
+                <p id="ai-evaluation" style="font-size: 18px; line-height: 1.6; margin-bottom: 20px;"></p>
+                <p style="font-size: 24px; color: #00ff41; font-family: 'Orbitron';">最終軍階: <span id="final-rank" style="color: #fbbf24;">---</span></p>
+                <p style="font-size: 24px; color: #00ff41; font-family: 'Orbitron'; margin-top: 10px;">總作戰積分: <span id="final-score" style="color: #fff;">0</span></p>
+            </div>
+            <div class="report-panel">
+                <h3>戰區英雄榜 (TOP 5)</h3>
+                <table>
+                    <thead><tr><th>RANK</th><th>CODENAME</th><th>SCORE</th></tr></thead>
+                    <tbody id="leaderboard-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <button onclick="location.reload()">重新部署 (RESTART)</button>
+    </div>
+
+</div>
+
+<script>
+/* =========================================
+   歷史戰役數據庫 (共30題：16 MC + 10 填充 + 4 短答)
+   ========================================= */
+const questions = [
+    // --- 第一防線：器物與背景 (MC) ---
+    { type: 'mc', q: "1839-42年爆發的戰爭導致中國簽訂《南京條約》，這場戰爭是？", opts: ["A. 鴉片戰爭", "B. 甲午戰爭", "C. 八國聯軍之役", "D. 中法戰爭"], a: 0, exp: "鴉片戰爭戰敗後簽訂《南京條約》，割讓香港島，標誌著近代不平等條約的開端。" },
+    { type: 'mc', q: "1861-95年的洋務運動（自強運動）標誌著現代化在哪一方面的嘗試？", opts: ["A. 制度現代化", "B. 器物技術現代化", "C. 文化現代化", "D. 憲政現代化"], a: 1, exp: "洋務運動秉持「中學為體，西學為用」，僅集中學習西方的技術、器物與軍事。" },
+    { type: 'mc', q: "1894-95年哪一場戰爭的失敗，使中國人開始檢視「器物」以外的變革？", opts: ["A. 中英戰爭", "B. 義和團之亂", "C. 甲午戰爭", "D. 英法聯軍"], a: 2, exp: "甲午戰爭戰敗證明單純學習西方器物不足以救國，現代化必須進入「制度」階段。" },
+    
+    // --- 第二防線：清末新政 (MC) ---
+    { type: 'mc', q: "清末新政中，哪一項措施被認為是為了滿足國內立憲派的政治訴求？", opts: ["A. 廢除科舉", "B. 預備立憲", "C. 設立商部", "D. 鐵路國有化"], a: 1, exp: "清廷宣佈預備立憲，頒佈《欽定憲法大綱》，試圖平息國內改革呼聲。" },
+    { type: 'mc', q: "1911年成立的新內閣中，13名成員有8名滿人（5名皇族），被譏笑為？", opts: ["A. 改革內閣", "B. 資政院", "C. 皇族內閣", "D. 諮議局"], a: 2, exp: "皇族內閣顯示清廷改革缺乏誠意，真意在加強滿族中央集權，導致立憲派轉向革命。" },
+    { type: 'mc', q: "1904年美國聖路易斯世博會中，哪種飲品因天氣炎熱意外成為經典？", opts: ["A. 熱咖啡", "B. 珍珠奶茶", "C. 冰茶 (Iced Tea)", "D. 汽水"], a: 2, exp: "茶商為了推銷熱茶加冰塊，意外讓冰茶大受歡迎，反映了博覽會文化交流的功能。" },
+    { type: 'mc', q: "清末教育改革中，哪一年正式廢除了實行千年的「科舉考試」？", opts: ["A. 1901年", "B. 1905年", "C. 1911年", "D. 1898年"], a: 1, exp: "1905年廢除科舉，標誌著中國現代教育體系初步建立，有助於培養實用技術人才。" },
+    { type: 'mc', q: "晚清時期提倡「實業救國」並創辦大生紗廠的狀元實業家是？", opts: ["A. 袁世凱", "B. 張之洞", "C. 張謇", "D. 李鴻章"], a: 2, exp: "張謇創辦了中國最早的民族輕工業及多所學府，是新社會菁英的代表。" },
+    { type: 'mc', q: "清末政治改革中，地方與中央分別設立了哪種諮詢機關？", opts: ["A. 國會與省議會", "B. 資政院與諮議局", "C. 憲政館與司法部", "D. 總理衙門與督撫"], a: 1, exp: "中央設資政院，地方設諮議局，為中國政治制度現代化邁出了第一步。" },
+    { type: 'mc', q: "哪一場起義成為了清廷崩潰的直接導火線？", opts: ["A. 黃花岡起義", "B. 武昌起義", "C. 惠州起義", "D. 義和團運動"], a: 1, exp: "1911年10月10日的武昌起義導致各省紛紛獨立，最終推翻滿清政權。" },
+    { type: 'mc', q: "1912年成立的現代國家體制名稱是？", opts: ["A. 中華共和國", "B. 中華民國", "C. 大清帝國", "D. 南京國民政府"], a: 1, exp: "辛亥革命後中華民國成立，標誌著亞洲第一個民主共和國的誕生。" },
+    { type: 'mc', q: "中國現代化第三階段強調國民思想現代化，其核心運動是？", opts: ["A. 五四新文化運動", "B. 國民革命運動", "C. 洋務運動", "D. 維新變革"], a: 0, exp: "五四新文化運動是深層次的文化革命，提倡「德先生」與「賽先生」。" },
+    { type: 'mc', q: "晚清軍事改革中，負責在1903年統籌全國軍隊訓練的機構是？", opts: ["A. 兵部", "B. 練兵處", "C. 司法部", "D. 商部"], a: 1, exp: "練兵處按西方編制訓練新軍，為中國建立現代化軍隊開創先河。" },
+    { type: 'mc', q: "清末新政推行新刑事法（大清新刑律）的外交目的是為了爭取廢除？", opts: ["A. 片面最惠國待遇", "B. 協定關稅", "C. 治外法權", "D. 租界特權"], a: 2, exp: "完善法制是為了消除外國人對中國司法的疑慮，進而取消列強的治外法權。" },
+    { type: 'mc', q: "相對於改革，革命通常被歷史學家描述為？", opts: ["A. 漸進而溫和", "B. 由上而下推動", "C. 激烈而徹底", "D. 維護舊有制度"], a: 2, exp: "革命旨在短時間內透過群眾力量帶來根本轉變，並揚棄固有的政治體制。" },
+    { type: 'mc', q: "哪兩位清末領導者在1908年逝世，導致新政後期完全缺乏核心領袖？", opts: ["A. 光緒與慈禧", "B. 曾國藩與李鴻章", "C. 袁世凱與孫中山", "D. 康有為與梁啟超"], a: 0, exp: "光緒帝與慈禧太后相繼離世，使晚清政府陷入權力真空，加速了政權覆滅。" },
+
+    // --- 第三防線：情報檢索 (填充) ---
+    { type: 'fill', q: "1900年義和團之亂引發了「________之役」，導致簽訂《辛丑和約》。", a: "八國聯軍", exp: "八國聯軍攻陷北京，巨額賠款讓清廷財政崩潰，迫使慈禧展開新政。" },
+    { type: 'fill', q: "為了行政現代化，清政府設立由多個新部組成的中央架構，取締舊有的「____」。", a: "六部", exp: "取締六部旨在革新腐敗官僚作風，建立類似西方的內閣部委制。" },
+    { type: 'fill', q: "袁世凱領導下建立的現代化新式陸軍被稱為「__________」。", a: "北洋新軍", exp: "北洋新軍按西方編制裝備，是當時最強武裝，但也埋下軍閥割據的伏筆。" },
+    { type: 'fill', q: "清廷因財政困難強推「__________」政策，強行徵收民辦鐵路，引發了保路運動。", a: "鐵路國有化", exp: "此政策將鐵路權益抵押給外國銀行，引起四川等地強烈反抗。" },
+    { type: 'fill', q: "1900年東南省份巡撫拒絕遵從中央對外宣戰的命令，史稱「__________」。", a: "東南互保", exp: "此事件反映地方勢力抬頭，中央對地方的控制力急劇下降。" },
+    { type: 'fill', q: "中國現代化的第一個階段是從洋務運動開始的「____現代化」。", a: "器物", exp: "著重於兵工廠、鐵路與船艦的建設。" },
+    { type: 'fill', q: "「____為體，西學為用」是洋務運動的核心指導思想。", a: "中學", exp: "反映了清廷在維護傳統儒家倫理的同時，嘗試引進西方技術的保守心態。" },
+    { type: 'fill', q: "1911年5月因鐵路問題各省掀起的反對運動被稱為「__________」。", a: "保路運動", exp: "保路運動牽制了清廷軍隊，為武昌起義創造了絕佳的軍事真空條件。" },
+    { type: 'fill', q: "清末新政是中國在________世紀首次推行全面現代化的嘗試。", a: "二十", exp: "標誌著中國在20世紀初嘗試與世界體系接軌的最後努力。" },
+    { type: 'fill', q: "張謇創辦南通師範學校，反映了當時推動____現代化的努力。", a: "教育", exp: "新政強調師範教育，以培育新式學堂所需的龐大師資。" },
+
+    // --- 第四防線：戰略分析 (短答，系統自動關鍵字識別) ---
+    { type: 'short', q: "簡述清末新政在「社會風氣改革」方面的一項措施。(提示：與婦女或陋習有關)", a: ["纏足", "鴉片", "通婚", "蓄奴"], exp: "新政提倡掃除社會陋習，如禁止婦女纏足、禁止吸食鴉片及容許滿漢通婚等。" },
+    { type: 'short', q: "清廷推行預備立憲卻成立「皇族內閣」，這對立憲派民意有何影響？", a: ["失望", "革命", "騙局", "反對"], exp: "人民深感被騙，立憲派對清廷徹底失望，認為改革只是延續統治的騙局，紛紛支持革命。" },
+    { type: 'short', q: "晚清教育改革中，雖然設立了新式學堂，但在課程內容上有何傳統的局限性？", a: ["儒家", "經書", "傳統", "四書", "五經"], exp: "初期學堂依然規定必須修讀儒家經典與經學，未能完全脫離傳統封建思想的束縛。" },
+    { type: 'short', q: "總結：清末新政與洋務運動相比，將中國現代化從「器物」層面提升到了什麼層面？", a: ["制度", "政治", "體制"], exp: "從單純模仿西方軍事與技術，轉變為嘗試改變國家的政治、經濟與法制結構。" }
+];
+
+/* =========================================
+   核心邏輯系統 (SYSTEM CORE)
+   ========================================= */
+let currentQIndex = 0;
+let score = 0;
+let player = "";
+let timer;
+let timeLimit = 20; // 每題 20 秒
+let timeLeft = 0;
+let leaderboard = JSON.parse(localStorage.getItem('hist_leaderboard_v1')) || [];
+
+// 畫面切換函數
+function switchScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+}
+
+// 啟動遊戲
+function startGame() {
+    const nameInput = document.getElementById('player-name').value.trim();
+    if (!nameInput) { alert("⚠️ 指揮官，請輸入您的代號！"); return; }
+    
+    player = nameInput;
+    currentQIndex = 0;
+    score = 0;
+    
+    document.getElementById('hud-player').innerText = player;
+    switchScreen('screen-quiz');
+    renderQuestion();
+}
+
+// 渲染題目 (修復過渡 BUG 的關鍵)
+function renderQuestion() {
+    // 防呆：確保索引不越界
+    if (currentQIndex >= questions.length) {
+        finishGame();
+        return;
+    }
+    
+    // 1. 更新 HUD 數據
+    document.getElementById('hud-progress').innerText = `${currentQIndex + 1} / ${questions.length}`;
+    document.getElementById('hud-score').innerText = score.toString().padStart(4, '0');
+    
+    // 2. 獲取當前題目資料
+    const q = questions[currentQIndex];
+    document.getElementById('question-text').innerText = q.q;
+    
+    // 3. 徹底清空 DOM 狀態 (修復上一題殘留 Bug)
+    const mcArea = document.getElementById('mc-options');
+    const fillArea = document.getElementById('fill-input-area');
+    const answerInput = document.getElementById('answer-input');
+    
+    mcArea.innerHTML = ""; 
+    fillArea.style.display = "none";
+    mcArea.style.display = "none";
+    answerInput.value = "";
+
+    // 4. 根據題型構建 UI
+    if (q.type === 'mc') {
+        mcArea.style.display = "grid";
+        q.opts.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = "option-btn";
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(idx);
+            mcArea.appendChild(btn);
+        });
+    } else {
+        fillArea.style.display = "block";
+        answerInput.focus();
+    }
+
+    // 5. 啟動計時器
+    startTimer();
+}
+
+// 計時器邏輯
+function startTimer() {
+    timeLeft = timeLimit;
+    const bar = document.getElementById('timer-bar');
+    bar.style.width = "100%";
+    
+    clearInterval(timer); // 確保沒有舊的計時器運行
+    
+    timer = setInterval(() => {
+        timeLeft--;
+        const percentage = (timeLeft / timeLimit) * 100;
+        bar.style.width = percentage + "%";
+        
+        if (timeLeft <= 0) {
+            clearInterval(timer);
+            checkAnswer(-1); // 超時自動判定錯誤
+        }
+    }, 1000);
+}
+
+// 處理填充題提交
+function submitFillAnswer() {
+    const userAns = document.getElementById('answer-input').value.trim();
+    if (!userAns) return; // 空白不提交
+    checkAnswer(userAns);
+}
+
+// 核對答案邏輯
+function checkAnswer(userAnswer) {
+    clearInterval(timer); // 停止計時
+    
+    const q = questions[currentQIndex];
+    let isCorrect = false;
+
+    // 判定邏輯
+    if (q.type === 'mc') {
+        isCorrect = (userAnswer === q.a);
+    } else if (q.type === 'fill') {
+        isCorrect = (userAnswer === q.a);
+    } else if (q.type === 'short') {
+        // 短答：只要包含陣列中任一關鍵字即算對
+        isCorrect = q.a.some(keyword => userAnswer.includes(keyword));
+    }
+
+    // 分數計算
+    const baseScore = isCorrect ? 100 : 0;
+    const bonusScore = isCorrect ? Math.floor(timeLeft * 2.5) : 0; // 最高 50 分閃擊加成
+    score += (baseScore + bonusScore);
+
+    // 顯示反饋畫面
+    showExplanation(isCorrect, q, bonusScore);
+}
+
+// 顯示解釋面板
+function showExplanation(isCorrect, qInfo, bonus) {
+    const statusEl = document.getElementById('exp-status');
+    const correctEl = document.getElementById('exp-correct');
+    
+    if (isCorrect) {
+        statusEl.innerHTML = '<span style="color:#00ff41;">[ 🎯 目標成功擊破 ]</span>';
+    } else {
+        statusEl.innerHTML = '<span style="color:#ef4444;">[ ⚠️ 戰略判斷失誤 ]</span>';
+    }
+
+    // 提取正確答案文字
+    let correctText = "";
+    if (qInfo.type === 'mc') correctText = qInfo.opts[qInfo.a];
+    else if (qInfo.type === 'fill') correctText = qInfo.a;
+    else if (qInfo.type === 'short') correctText = `需包含關鍵字：${qInfo.a.join(' / ')}`;
+    
+    correctEl.innerText = correctText;
+    document.getElementById('exp-text').innerText = qInfo.exp;
+    document.getElementById('exp-bonus').innerText = `+${bonus}`;
+
+    switchScreen('screen-explanation');
+}
+
+// 切換至下一題 (過渡邏輯)
+function nextQuestion() {
+    currentQIndex++; // 索引遞增
+    if (currentQIndex < questions.length) {
+        switchScreen('screen-quiz');
+        renderQuestion(); // 重新渲染畫面
+    } else {
+        finishGame(); // 結算
+    }
+}
+
+// 結算與 AI 評估系統
+function finishGame() {
+    switchScreen('screen-result');
+    
+    document.getElementById('final-score').innerText = score;
+    const maxScore = questions.length * 150; // 假設平均包含 bonus 的滿分
+    const accuracy = score / maxScore;
+    
+    let rank = "";
+    let aiText = "";
+
+    // AI 評價邏輯
+    if (accuracy >= 0.8) {
+        rank = "五星上將 (GENERAL)";
+        aiText = `卓越的指揮官 ${player}！您的歷史戰略眼光令人驚嘆。您不僅精確掌握了從器物到制度的現代化脈絡，更深刻理解了晚清改革與革命的博弈。總部判定：您具備極高的歷史洞察力。`;
+    } else if (accuracy >= 0.5) {
+        rank = "上校指揮官 (COLONEL)";
+        aiText = `優秀的軍官 ${player}。您已掌握現代化之路的核心環節，包括科舉廢除與新軍建設。雖然在部分深層政治動機分析上略有失誤，但您的戰術素養已遠超常人。`;
+    } else if (accuracy >= 0.3) {
+        rank = "前線中尉 (LIEUTENANT)";
+        aiText = `中尉 ${player}。您初步了解了洋務運動與新政的基礎概念，但在面對複雜的歷史條約與制度名詞時仍有迷霧。建議重新審視「清末新政」的細節檔案，潛力仍待發掘。`;
+    } else {
+        rank = "新兵戰士 (RECRUIT)";
+        aiText = `新兵 ${player}。歷史戰場是殘酷的，您似乎在二十世紀初的迷局中失去了方向。請加強對關鍵歷史事件（如武昌起義、皇族內閣）的基礎記憶，期待您重新部署後的表現。`;
+    }
+
+    document.getElementById('final-rank').innerText = rank;
+    document.getElementById('ai-evaluation').innerText = aiText;
+
+    // 處理排行榜 (LocalStorage)
+    leaderboard.push({ name: player, score: score });
+    leaderboard.sort((a, b) => b.score - a.score); // 降冪排序
+    leaderboard = leaderboard.slice(0, 5); // 取前五名
+    localStorage.setItem('hist_leaderboard_v1', JSON.stringify(leaderboard));
+
+    // 渲染排行榜表格
+    const tbody = document.getElementById('leaderboard-body');
+    tbody.innerHTML = "";
+    leaderboard.forEach((entry, index) => {
+        const row = `<tr><td>${index + 1}</td><td>${entry.name}</td><td>${entry.score}</td></tr>`;
+        tbody.innerHTML += row;
+    });
+}
+</script>
+
+</body>
+</html>
